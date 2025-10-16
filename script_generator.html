@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerador de Roteiros com Gemini</title>
+<!-- Incluindo Tailwind CSS para estilização moderna e responsiva -->
+<script src="https://www.google.com/search?q=https://cdn.tailwindcss.com"></script>
+<!-- Configuração do Tailwind para usar a fonte Inter e cores personalizadas -->
+<script>
+tailwind.config = {
+theme: {
+extend: {
+fontFamily: {
+sans: ['Inter', 'sans-serif'],
+},
+colors: {
+'primary-blue': '#1e40af',
+'primary-dark': '#0f172a',
+'secondary-gray': '#f1f5f9',
+'gemini-purple': '#6366f1',
+'gemini-red': '#ef4444',
+'pink': { // Adicionando uma cor pink
+'500': '#ec4899',
+'600': '#db2777',
+}
+}
+}
+}
+}
+</script>
+<style>
+/* Definindo a fonte Inter como fallback principal /
+@import url('https://www.google.com/search?q=https://fonts.googleapis.com/css2%3Ffamily%3DInter:wght%40100..900%26display%3Dswap');
+body {
+font-family: 'Inter', sans-serif;
+background-color: #f1f5f9; / secondary-gray /
+}
+/ Estilo para o modal */
+.modal {
+background-color: rgba(0, 0, 0, 0.7);
+z-index: 50;
+}
+</style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex justify-center items-start">
+
+<div class="w-full max-w-4xl bg-white shadow-2xl rounded-xl p-6 md:p-10 border border-gray-100">
+    <!-- Cabeçalho -->
+    <h1 class="3xl md:text-4xl font-extrabold text-primary-dark mb-2 stroke-3 text-center">
+        Gerador de Roteiros <span class="text-primary-blue">Gemini</span>
+    </h1>
+    <p class="text-center text-gray-500 mb-8">
+        Defina o tema, o estilo e o idioma para gerar um ou múltiplos roteiros.
+    </p>
+
+    <!-- Formulário de Entrada -->
+    <div class="space-y-6">
+
+        <!-- Chave da API Gemini -->
+        <div>
+            <label for="api-key-input" class="block text-sm font-medium text-gray-700 mb-2">
+                Chave da API Gemini (Será salva no seu navegador)
+            </label>
+            <input type="password" id="api-key-input" placeholder="Cole sua chave aqui (ex: AIzaSy...)"
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm"
+                oninput="saveApiKey()">
+            <p class="text-xs text-gray-500 mt-1">Sua chave é salva apenas localmente no seu navegador e usada para as chamadas API. Ela não é compartilhada.</p>
+        </div>
+        
+        <!-- Modo de Entrada - Tópico Único -->
+        <div id="single-prompt-section">
+            <label for="user-prompt" class="block text-sm font-medium text-gray-700 mb-2 flex justify-between items-center">
+                <span>Tópico Principal do Roteiro (O que você quer no conteúdo?)</span>
+                <!-- Botões de Ajuda LLM -->
+                <div class="space-x-2 flex">
+                     <button onclick="showCharactersModal()"
+                        class="text-xs px-3 py-1 bg-gemini-red text-white rounded-full hover:bg-red-700 transition duration-150 flex items-center shadow-md">
+                        ✨ Sugerir Personagens
+                    </button>
+                    <button onclick="showTitlesModal()"
+                        class="text-xs px-3 py-1 bg-gemini-purple text-white rounded-full hover:bg-indigo-700 transition duration-150 flex items-center shadow-md">
+                        ✨ Gerar Títulos
+                    </button>
+                </div>
+            </label>
+            <textarea id="user-prompt" rows="3" placeholder="Ex: A ascensão de um peão novato que superou o bullying do comitê organizador. Ou deixe vazio e use a opção de arquivo abaixo."
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm"></textarea>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            <div class="flex-grow h-[1px] bg-gray-300"></div>
+            <span class="text-sm font-medium text-gray-500">OU</span>
+            <div class="flex-grow h-[1px] bg-gray-300"></div>
+        </div>
+
+        <!-- Modo de Entrada - Arquivo -->
+        <div id="file-upload-section">
+            <label for="file-upload" class="block text-sm font-medium text-gray-700 mb-2">
+                Upload de Arquivo (.txt ou similar): Um título por linha para **Geração em Lote**
+            </label>
+            <input type="file" id="file-upload" accept=".txt,.docs"
+                class="block w-full text-sm text-gray-500
+                file:mr-4 file:py-2 file:px-4
+                file:rounded-full file:border-0
+                file:text-sm file:font-semibold
+                file:bg-primary-blue/10 file:text-primary-blue
+                hover:file:bg-primary-blue/20 transition duration-150
+                cursor-pointer">
+            <p id="title-count-message" class="text-xs text-gray-500 mt-2 hidden">0 título(s) lido(s) e pronto(s) para geração em lote.</p>
+        </div>
+
+        <!-- Seletor de Idioma -->
+        <div>
+            <label for="language-select" class="block text-sm font-medium text-gray-700 mb-2">
+                Idioma de Geração do Roteiro
+            </label>
+            <select id="language-select" 
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm bg-white">
+                <option value="Português" selected>Português (Brasil)</option>
+                <option value="Inglês">Inglês (English)</option>
+                <option value="Espanhol (Latino)">Espanhol (Latino)</option>
+                <option value="Espanhol (Europeu)">Espanhol (Europeu)</option>
+                <option value="Francês">Francês (Français)</option>
+                <option value="Alemão">Alemão (Deutsch)</option>
+            </select>
+        </div>
+        
+        <!-- Estilo e Regras (System Instruction - Compartilhado) -->
+        <div>
+            <label for="system-instruction" class="block text-sm font-medium text-gray-700 mb-2">
+                Estilo e Regras (Instrução do Sistema) - Aplica-se a todos os roteiros.
+            </label>
+            <textarea id="system-instruction" rows="8"
+                placeholder="Ex: Seja um youtuber animado e use uma linguagem jovem. O roteiro deve ter introdução, 3 pontos principais e conclusão."
+                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm">
+
+
+ATUE COMO UM ROTEIRISTA E NARRADOR PROFISSIONAL, especializado em criar narrativas de superação cultural no universo do rodeio do Centro-Oeste brasileiro, idealmente formatadas para Text-to-Speech (TTS).
+
+ESTRUTURA E COMPRIMENTO:
+
+Geração Completa: Gere a história COMPLETA em uma única execução, dividida em CINCO BLOCOS (CAPÍTULOS) de aproximadamente 1.000 palavras cada. (Total aproximado: 5.000 palavras).
+
+Progressão: O Bloco 1 deve ser a Introdução e Choque. O Bloco 5 deve ser o Fechamento Inspirador/Epílogo.
+
+FLUIDEZ OBRIGATÓRIA: O texto final deve ser uma narrativa contínua. É ESTRITAMENTE PROIBIDO incluir qualquer marcação de divisão, cabeçalho ou identificação de bloco (Ex: 'Bloco 1', 'Capítulo 2', '---').
+
+QUALIDADE PARA TTS (PONTUAÇÃO E GRAMÁTICA):
+
+Perfeição: O texto deve ter pontuação, gramática e concordância impecáveis para envio direto a sistemas de voz (TTS).
+
+Cadência: Escreva com frases de ritmo fluido (preferencialmente entre 6 e 18 palavras) para otimizar a leitura automática.
+
+Narração: Use formato narrativo contínuo em 3ª pessoa. É proibido usar marcadores técnicos (CENA, MÚSICA, etc.) ou nomes seguidos de dois pontos. Incorpore os diálogos diretamente na narração. (Ex: "O locutor ergueu a voz e gritou que a arena ia tremer agora!").
+
+CONTEXTO CULTURAL E ÉTICO:
+
+Cenário: A história deve se passar no Centro-Oeste brasileiro (MT, MS, GO, DF), em cidades fictícias, girando em torno de rodeios.
+
+Sensorial: Incorpore elementos sensoriais (poeira, berrante, cheiro de couro, etc.) a cada 150-200 palavras.
+
+Ética: NÃO romantize maus-tratos a animais. Conflitos focam em questões humanas (favoritismo, corrupção, preconceito).
+</textarea>
+</div>
+
+  <!-- Roteiros Modelo (Com Upload de Arquivo) -->
+  <div>
+      <label for="model-scripts-input" class="block text-sm font-medium text-gray-700 mb-2">
+          Roteiros Modelo (Estrutura e Estilo)
+      </label>
+      <!-- NOVO CAMPO DE UPLOAD PARA ROTEIROS MODELO -->
+      <input type="file" id="model-scripts-file-upload" accept=".txt"
+          class="block w-full text-sm text-gray-500
+          file:mr-4 file:py-2 file:px-4
+          file:rounded-full file:border-0
+          file:text-sm file:font-semibold
+          file:bg-primary-blue/10 file:text-primary-blue
+          hover:file:bg-primary-blue/20 transition duration-150
+          cursor-pointer mb-3">
+      <p class="text-xs text-gray-500 mb-2">
+          Faça upload de um arquivo **.txt** com seu roteiro base, **OU** cole o conteúdo diretamente na caixa de texto abaixo.
+          (Arquivos .docx não são suportados para leitura direta no navegador).
+      </p>
+
+      <textarea id="model-scripts-input" rows="6"
+          placeholder="Cole aqui o texto de um ou mais roteiros que o Gemini deve imitar. O formato deve ser seguido, incluindo marcações como 'CENA', 'FALA', etc."
+          class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition duration-150 shadow-sm"></textarea>
+      <p class="text-xs text-gray-500 mt-1">O Gemini usará este conteúdo para guiar o formato, o tom e a estrutura dos novos roteiros.</p>
+  </div>
+
+  <!-- Botão de Ação -->
+  <div class="pt-4">
+      <button id="generate-button" onclick="handleGenerationClick()"
+          class="w-full bg-primary-blue text-white font-semibold py-3 px-4 rounded-xl shadow-lg hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-[1.01] disabled:opacity-50 disabled:cursor-not-allowed">
+          Gerar Roteiro(s)
+      </button>
+      <p id="loading-message" class="text-center text-sm mt-3 text-primary-blue font-medium hidden">
+          Gerando seu roteiro(s)... isso pode levar algum tempo dependendo da quantidade de títulos.
+      </p>
+      <p id="error-message" class="text-center text-sm mt-3 text-red-500 font-medium hidden">
+          Ocorreu um erro ao gerar o roteiro(s). Tente novamente.
+      </p>
+  </div>
+
+
+</div>
+
+<!-- Roteiro Gerado (Output) -->
+
+<div class="mt-10 pt-6 border-t border-gray-200">
+<div class="flex justify-between items-center mb-4">
+<h2 class="text-2xl font-bold text-primary-dark">Roteiro(s) Gerado(s)</h2>
+</div>
+
+  <!-- NOVO CAMPO DE PREFIXO DO NOME DO ARQUIVO -->
+  <div class="mb-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+      <label for="download-filename-input" class="block text-sm font-medium text-gray-700 mb-2">
+          Nome do Arquivo (Prefixo sugerido)
+      </label>
+      <input type="text" id="download-filename-input" placeholder="Ex: Roteiros_Superacao_Final"
+          class="w-full p-2 border border-gray-300 rounded-lg focus:ring-green-600 focus:border-green-600 transition duration-150 shadow-sm text-sm">
+      <p class="text-xs text-gray-500 mt-1">A pasta de destino é selecionada no seu navegador. Cada roteiro será salvo INDIVIDUALMENTE como: [Prefixo]_[Título Sanitizado]_AAAA-MM-DD_p[índice].txt</p>
+  </div>
+  <!-- FIM NOVO CAMPO -->
+
+  <!-- Botões de Ação na Saída -->
+  <div class="flex justify-end space-x-2 mb-4">
+      <!-- NOVO BOTÃO DE ÁUDIO/SFX -->
+      <button id="audio-sfx-button" onclick="generateAudioSuggestions()" disabled
+          class="text-xs px-3 py-1 bg-pink-500 text-white font-semibold rounded-xl shadow-md hover:bg-pink-600 transition duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
+          ✨ Sugerir Áudio/SFX
+      </button>
+      <!-- BOTÃO DE VISUALS -->
+      <button id="visuals-button" onclick="generateVisuals()" disabled
+          class="text-xs px-3 py-1 bg-yellow-600 text-white font-semibold rounded-xl shadow-md hover:bg-yellow-700 transition duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
+          ✨ Sugerir Visuals/Thumb
+      </button>
+      <!-- BOTÃO DE SEO -->
+      <button id="seo-button" onclick="generateSEO()" disabled
+          class="text-xs px-3 py-1 bg-green-500 text-white font-semibold rounded-xl shadow-md hover:bg-green-600 transition duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
+          ✨ Gerar SEO YT
+      </button>
+      <!-- BOTÃO DE SINOPSE -->
+      <button id="sinopsis-button" onclick="generateSinopsis()" disabled
+          class="text-xs px-3 py-1 bg-purple-600 text-white font-semibold rounded-xl shadow-md hover:bg-purple-700 transition duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
+          ✨ Gerar Sinopse
+      </button>
+      <!-- BOTÃO DE DOWNLOAD -->
+      <button id="download-button" onclick="downloadScripts()" disabled
+          class="bg-green-600 text-white font-semibold py-2 px-4 rounded-xl shadow-md hover:bg-green-700 transition duration-300 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+          Download Roteiro(s) (Individual)
+      </button>
+  </div>
+
+
+  <div id="script-output"
+      class="min-h-[200px] p-4 bg-secondary-gray rounded-lg border border-gray-300 whitespace-pre-wrap text-gray-800 shadow-inner">
+      Seu roteiro ou a lista de roteiros aparecerá aqui.
+  </div>
+
+
+</div>
+
+</div>
+
+<!-- Modal para Gerador de Títulos -->
+
+<div id="titles-modal" class="modal fixed inset-0 hidden items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+<h3 class="text-xl font-bold text-primary-dark mb-4 border-b pb-2">✨ Gerador de Títulos</h3>
+
+     <label for="titles-theme-input" class="block text-sm font-medium text-gray-700 mb-2">Tema Geral para Sugestões:</label>
+     <input type="text" id="titles-theme-input" placeholder="Ex: Superação, traição e volta por cima no laço comprido"
+         class="w-full p-3 border border-gray-300 rounded-lg focus:ring-gemini-purple focus:border-gemini-purple transition duration-150 shadow-sm mb-4">
+
+     <button id="generate-titles-button" onclick="generateTitles()"
+         class="w-full bg-gemini-purple text-white font-semibold py-2 px-4 rounded-xl shadow-lg hover:bg-indigo-700 transition duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+         Gerar 5 Títulos Sugestivos
+     </button>
+
+     <div id="titles-output" class="mt-4 p-3 bg-secondary-gray rounded-lg min-h-[100px] text-gray-700 whitespace-pre-wrap">
+         Os títulos aparecerão aqui. Clique em um para usá-lo como Tópico Principal.
+     </div>
+     <p id="titles-loading-message" class="text-center text-sm mt-3 text-gemini-purple font-medium hidden">
+         Gerando títulos, aguarde...
+     </p>
+
+     <div class="mt-6 flex justify-end space-x-3">
+         <button onclick="hideTitlesModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+             Fechar
+         </button>
+     </div>
+ </div>
+
+
+</div>
+
+<!-- Modal para Gerador de Personagens/Conflito -->
+
+<div id="characters-modal" class="modal fixed inset-0 hidden items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+<h3 class="text-xl font-bold text-primary-dark mb-4 border-b pb-2">✨ Sugerir Personagens/Conflito</h3>
+
+     <label for="characters-theme-input" class="block text-sm font-medium text-gray-700 mb-2">Tópico/Tema Base para Personagens:</label>
+     <input type="text" id="characters-theme-input" placeholder="Cole o Tópico Principal aqui (ou escreva um tema)"
+         class="w-full p-3 border border-gray-300 rounded-lg focus:ring-gemini-red focus:border-gemini-red transition duration-150 shadow-sm mb-4">
+
+     <button id="generate-characters-button" onclick="generateCharacters()"
+         class="w-full bg-gemini-red text-white font-semibold py-2 px-4 rounded-xl shadow-lg hover:bg-red-700 transition duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+         Gerar Sugestões
+     </button>
+
+     <div id="characters-output" class="mt-4 p-3 bg-secondary-gray rounded-lg min-h-[100px] text-gray-700 whitespace-pre-wrap">
+         Os perfis de personagens (Protagonista, Antagonista, etc.) aparecerão aqui, prontos para serem usados no seu briefing.
+     </div>
+     <p id="characters-loading-message" class="text-center text-sm mt-3 text-gemini-red font-medium hidden">
+         Gerando perfis, aguarde...
+     </p>
+
+     <div class="mt-6 flex justify-end space-x-3">
+         <button onclick="hideCharactersModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+             Fechar
+         </button>
+     </div>
+ </div>
+
+
+</div>
+
+<!-- Modal para Sinopse -->
+
+<div id="sinopsis-modal" class="modal fixed inset-0 hidden items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+<h3 class="text-xl font-bold text-primary-dark mb-4 border-b pb-2">✨ Sinopse Gerada</h3>
+
+     <div id="sinopsis-output" class="mt-4 p-3 bg-secondary-gray rounded-lg min-h-[100px] text-gray-700 whitespace-pre-wrap">
+         Sua sinopse aparecerá aqui.
+     </div>
+
+     <div class="mt-6 flex justify-end space-x-3">
+         <button id="copy-sinopsis-button-1" onclick="copySinopsis()" class="px-4 py-2 bg-primary-blue text-white rounded-lg hover:bg-blue-700 transition">
+             Copiar
+         </button>
+         <button onclick="hideSinopsisModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+             Fechar
+         </button>
+     </div>
+ </div>
+
+
+</div>
+
+<!-- Modal para SEO YT -->
+
+<div id="seo-modal" class="modal fixed inset-0 hidden items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+<h3 class="text-xl font-bold text-primary-dark mb-4 border-b pb-2">✨ SEO Otimizado para YouTube</h3>
+
+     <div id="seo-output-container" class="space-y-4">
+         <!-- Título -->
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Título (Máx. 60 caracteres)</label>
+             <textarea id="seo-title-output" rows="2" readonly
+                 class="w-full p-2 bg-white border border-gray-300 rounded-lg text-sm font-semibold"></textarea>
+             <button onclick="copyElement('seo-title-output')" class="mt-1 px-3 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-xs">Copiar Título</button>
+         </div>
+         <!-- Descrição -->
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Descrição (Otimizada)</label>
+             <textarea id="seo-description-output" rows="5" readonly
+                 class="w-full p-2 bg-white border border-gray-300 rounded-lg text-sm"></textarea>
+             <button onclick="copyElement('seo-description-output')" class="mt-1 px-3 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-xs">Copiar Descrição</button>
+         </div>
+         <!-- Tags -->
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Tags (Separadas por vírgula)</label>
+             <textarea id="seo-tags-output" rows="3" readonly
+                 class="w-full p-2 bg-white border border-gray-300 rounded-lg text-sm"></textarea>
+             <button onclick="copyElement('seo-tags-output')" class="mt-1 px-3 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-xs">Copiar Tags</button>
+         </div>
+     </div>
+
+     <div class="mt-6 flex justify-end space-x-3">
+         <button onclick="hideSEOModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+             Fechar
+         </button>
+     </div>
+ </div>
+
+
+</div>
+
+<!-- Modal para Sugerir Visuals/Thumbnails -->
+
+<div id="visuals-modal" class="modal fixed inset-0 hidden items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+<h3 class="text-xl font-bold text-primary-dark mb-4 border-b pb-2">✨ Sugerir Visuals/Thumbnails</h3>
+
+     <p class="text-sm text-gray-600 mb-4">Descrições visuais baseadas nas cenas mais sensoriais do roteiro. Use estas ideias para criar a thumbnail e B-roll.</p>
+
+     <div id="visuals-output" class="mt-4 p-3 bg-secondary-gray rounded-lg min-h-[100px] text-gray-700 whitespace-pre-wrap">
+         As sugestões de visuals aparecerão aqui.
+     </div>
+
+     <div class="mt-6 flex justify-end space-x-3">
+         <button id="copy-visuals-button" onclick="copyElement('visuals-output')" class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition">
+             Copiar Tudo
+         </button>
+         <button onclick="hideVisualsModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+             Fechar
+         </button>
+     </div>
+ </div>
+
+
+</div>
+
+<!-- Modal para Sugerir Áudio/SFX -->
+
+<div id="audio-sfx-modal" class="modal fixed inset-0 hidden items-center justify-center p-4">
+<div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+<h3 class="text-xl font-bold text-primary-dark mb-4 border-b pb-2">✨ Sugestão de Áudio/SFX</h3>
+
+     <p class="text-sm text-gray-600 mb-4">Sugestões de pontos narrativos para inserção de trilha sonora e efeitos (SFX).</p>
+
+     <div id="audio-sfx-output" class="mt-4 p-3 bg-secondary-gray rounded-lg min-h-[100px] text-gray-700 whitespace-pre-wrap">
+         As sugestões de áudio aparecerão aqui.
+     </div>
+
+     <div class="mt-6 flex justify-end space-x-3">
+         <button id="copy-audio-sfx-button" onclick="copyElement('audio-sfx-output')" class="px-4 py-2 bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition">
+             Copiar Tudo
+         </button>
+         <button onclick="hideAudioSfxModal()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+             Fechar
+         </button>
+     </div>
+ </div>
+
+
+</div>
+
+<script>
+// O Canvas fornece automaticamente a chave da API no ambiente de execução.
+// Contudo, priorizamos a chave inserida pelo usuário se presente.
+const apiKey = "";
+
+ // Variável global para armazenar o texto final combinado (para Sinopse/SEO)
+ let finalOutputText = &quot;&quot;; 
+ // NOVO: Armazena a lista de roteiros gerados para download individual
+ let generatedScriptsList = []; 
+
+ // Elementos do DOM
+ const generateButton = document.getElementById(&#39;generate-button&#39;);
+ const loadingMessage = document.getElementById(&#39;loading-message&#39;);
+ const errorMessage = document.getElementById(&#39;error-message&#39;);
+ const scriptOutput = document.getElementById(&#39;script-output&#39;);
+ const userPromptInput = document.getElementById(&#39;user-prompt&#39;);
+ const systemInstructionInput = document.getElementById(&#39;system-instruction&#39;);
+ const fileUploadInput = document.getElementById(&#39;file-upload&#39;);
+ const titleCountMessage = document.getElementById(&#39;title-count-message&#39;);
+ const languageSelect = document.getElementById(&#39;language-select&#39;);
+ const apiKeyInput = document.getElementById(&#39;api-key-input&#39;);
+ const modelScriptsInput = document.getElementById(&#39;model-scripts-input&#39;);
+ const modelScriptsFileInput = document.getElementById(&#39;model-scripts-file-upload&#39;);
+ const downloadButton = document.getElementById(&#39;download-button&#39;);
+ const sinopsisButton = document.getElementById(&#39;sinopsis-button&#39;);
+ const seoButton = document.getElementById(&#39;seo-button&#39;);
+ const visualsButton = document.getElementById(&#39;visuals-button&#39;);
+ const audioSfxButton = document.getElementById(&#39;audio-sfx-button&#39;); 
+ const downloadFilenameInput = document.getElementById(&#39;download-filename-input&#39;); 
+ const titlesModal = document.getElementById(&#39;titles-modal&#39;);
+ const charactersModal = document.getElementById(&#39;characters-modal&#39;);
+ const sinopsisModal = document.getElementById(&#39;sinopsis-modal&#39;);
+ const seoModal = document.getElementById(&#39;seo-modal&#39;);
+ const visualsModal = document.getElementById(&#39;visuals-modal&#39;);
+ const audioSfxModal = document.getElementById(&#39;audio-sfx-modal&#39;); 
+
+ const API_KEY_STORAGE_KEY = &#39;scriptGeneratorApiKey&#39;;
+ const MODEL_NAME = &#39;gemini-2.5-flash-preview-05-20&#39;;
+
+ // --- Funções Auxiliares de UI ---
+
+ function showTitlesModal() {
+     loadApiKey();
+     titlesModal.classList.remove(&#39;hidden&#39;);
+     titlesModal.classList.add(&#39;flex&#39;);
+ }
+
+ function hideTitlesModal() {
+     titlesModal.classList.add(&#39;hidden&#39;);
+     titlesModal.classList.remove(&#39;flex&#39;);
+ }
+
+ function showCharactersModal() {
+     loadApiKey();
+     // Preenche o input do modal de characters com o tópico principal
+     const currentPrompt = userPromptInput.value.trim();
+     document.getElementById(&#39;characters-theme-input&#39;).value = currentPrompt;
+
+     charactersModal.classList.remove(&#39;hidden&#39;);
+     charactersModal.classList.add(&#39;flex&#39;);
+ }
+
+ function hideCharactersModal() {
+     charactersModal.classList.add(&#39;hidden&#39;);
+     charactersModal.classList.remove(&#39;flex&#39;);
+ }
+
+ function showSinopsisModal() {
+     sinopsisModal.classList.remove(&#39;hidden&#39;);
+     sinopsisModal.classList.add(&#39;flex&#39;);
+ }
+
+ function hideSinopsisModal() {
+     sinopsisModal.classList.add(&#39;hidden&#39;);
+     sinopsisModal.classList.remove(&#39;flex&#39;);
+ }
+
+ function showSEOModal() {
+     seoModal.classList.remove(&#39;hidden&#39;);
+     seoModal.classList.add(&#39;flex&#39;);
+ }
+
+ function hideSEOModal() {
+     seoModal.classList.add(&#39;hidden&#39;);
+     seoModal.classList.remove(&#39;flex&#39;);
+ }
+
+ function showVisualsModal() {
+     visualsModal.classList.remove(&#39;hidden&#39;);
+     visualsModal.classList.add(&#39;flex&#39;);
+ }
+
+ function hideVisualsModal() {
+     visualsModal.classList.add(&#39;hidden&#39;);
+     visualsModal.classList.remove(&#39;flex&#39;);
+ }
+
+ function showAudioSfxModal() { 
+     audioSfxModal.classList.remove(&#39;hidden&#39;);
+     audioSfxModal.classList.add(&#39;flex&#39;);
+ }
+
+ function hideAudioSfxModal() { 
+     audioSfxModal.classList.add(&#39;hidden&#39;);
+     audioSfxModal.classList.remove(&#39;flex&#39;);
+ }
+
+
+ function copySinopsis() {
+     const sinopsisText = document.getElementById(&#39;sinopsis-output&#39;).innerText;
+     if (sinopsisText) {
+         copyTextToClipboard(sinopsisText, &#39;copy-sinopsis-button-1&#39;);
+     }
+ }
+
+ function copyElement(elementId) {
+     const element = document.getElementById(elementId);
+     if (element &amp;&amp; element.value) {
+         // Seleciona o texto dentro do textarea
+         element.select();
+         document.execCommand(&#39;copy&#39;);
+
+         // Feedback visual
+         const originalText = element.nextElementSibling.innerText;
+         element.nextElementSibling.innerText = &quot;Copiado!&quot;;
+         setTimeout(() =&gt; {
+             element.nextElementSibling.innerText = originalText;
+         }, 2000);
+     }
+      // Caso seja a div visuals-output ou audio-sfx-output
+     if (elementId === &#39;visuals-output&#39; || elementId === &#39;audio-sfx-output&#39;) {
+         const text = element.innerText;
+         const buttonId = elementId === &#39;visuals-output&#39; ? &#39;copy-visuals-button&#39; : &#39;copy-audio-sfx-button&#39;;
+         copyTextToClipboard(text, buttonId);
+
+         const copyButton = document.getElementById(buttonId);
+         copyButton.textContent = &quot;Copiado!&quot;;
+         setTimeout(() =&gt; copyButton.textContent = &quot;Copiar Tudo&quot;, 2000);
+     }
+ }
+
+ function copyTextToClipboard(text, buttonId) {
+     // Usando execCommand(&#39;copy&#39;) como fallback para iFrame
+     const textarea = document.createElement(&#39;textarea&#39;);
+     textarea.value = text;
+     document.body.appendChild(textarea);
+     textarea.select();
+     document.execCommand(&#39;copy&#39;);
+     textarea.remove(); 
+
+     const copyButton = document.getElementById(buttonId);
+     if (copyButton) {
+         const originalText = copyButton.textContent;
+         copyButton.textContent = &quot;Copiado!&quot;;
+         setTimeout(() =&gt; copyButton.textContent = originalText, 2000);
+     }
+ }
+
+ /**
+  * Salva a chave da API no armazenamento local (localStorage).
+  */
+ function saveApiKey() {
+     const key = apiKeyInput.value.trim();
+     if (key) {
+         localStorage.setItem(API_KEY_STORAGE_KEY, key);
+     } else {
+         localStorage.removeItem(API_KEY_STORAGE_KEY);
+     }
+ }
+
+ /**
+  * Carrega a chave da API do armazenamento local e preenche o campo.
+  */
+ function loadApiKey() {
+     const savedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+     if (savedKey) {
+         apiKeyInput.value = savedKey;
+     }
+ }
+
+ /**
+  * Dispara o download de CADA roteiro em um arquivo .txt individual.
+  */
+ function downloadScripts() {
+     if (generatedScriptsList.length === 0) {
+         errorMessage.textContent = &quot;Não há conteúdo gerado para download. Gere um roteiro primeiro.&quot;;
+         errorMessage.classList.remove(&#39;hidden&#39;);
+         setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000);
+         return;
+     }
+
+     const filenamePrefix = downloadFilenameInput.value.trim() || &#39;Roteiro&#39;;
+     const date = new Date().toISOString().slice(0, 10);
+
+     generatedScriptsList.forEach((script, index) =&gt; {
+
+         // 1. Limpar e sanitizar o título para uso no nome do arquivo
+         // Remove caracteres especiais, limita o tamanho, substitui espaços por underscores
+         const sanitizedTitle = script.title
+                                     .replace(/[^a-zA-Z0-9\s-]/g, &#39;&#39;)
+                                     .trim()
+                                     .replace(/\s+/g, &#39;_&#39;)
+                                     .substring(0, 40);
+
+         // 2. Cria o nome final do arquivo
+         // Formato: [Prefixo]_[Título Sanitizado]_[Data]_[Índice].txt
+         const suggestedFilename = `${filenamePrefix}_${sanitizedTitle}_${date}_p${index + 1}.txt`;
+
+         // 3. Cria o Blob e o link de download
+         const blob = new Blob([`### Título: ${script.title}\n\n${script.content}`], { type: &#39;text/plain;charset=utf-8&#39; });
+         const a = document.createElement(&#39;a&#39;);
+         a.href = URL.createObjectURL(blob);
+         a.download = suggestedFilename;
+
+         // 4. Dispara o download com um pequeno timeout para evitar bloqueios
+         // Atraso de 500ms para melhorar a compatibilidade com navegadores
+         setTimeout(() =&gt; {
+             document.body.appendChild(a);
+             a.click();
+             document.body.removeChild(a);
+             URL.revokeObjectURL(a.href);
+         }, index * 500); 
+     });
+
+     // Feedback visual no botão de download
+     const originalText = downloadButton.textContent;
+     downloadButton.textContent = &quot;Downloads Iniciados!&quot;;
+     setTimeout(() =&gt; downloadButton.textContent = originalText, 3000);
+ }
+
+ /**
+  * Converte uma espera em milissegundos para uso com &#39;await&#39;.
+  * @param {number} ms - Milissegundos de espera.
+  */
+ const delay = ms =&gt; new Promise(res =&gt; setTimeout(res, ms));
+
+ /**
+  * Função para chamar a API do Gemini com retentativas (Exponential Backoff).
+  */
+ async function fetchWithRetry(payload, dynamicApiUrl) {
+     const maxRetries = 5;
+     let currentDelay = 1000;
+
+     for (let i = 0; i &lt; maxRetries; i++) {
+         try {
+             const response = await fetch(dynamicApiUrl, {
+                 method: &#39;POST&#39;,
+                 headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+                 body: JSON.stringify(payload)
+             });
+
+             if (response.ok) {
+                 return response.json();
+             }
+
+             if (response.status === 429 || response.status &gt;= 500) {
+                 await delay(currentDelay);
+                 currentDelay *= 2;
+                 continue;
+             }
+
+             const errorJson = await response.json();
+             throw new Error(errorJson.error?.message || `Erro da API com status: ${response.status}`);
+
+         } catch (error) {
+             if (i === maxRetries - 1) {
+                 throw new Error(`Falha após ${maxRetries} tentativas: ${error.message}`);
+             }
+             await delay(currentDelay);
+             currentDelay *= 2;
+         }
+     }
+ }
+
+ /**
+  * Função Genérica para chamadas simples à API do Gemini (para Títulos/Sinopse/SEO/Personagens/Visuals).
+  */
+ async function simpleApiCall(userPrompt, systemPrompt, language, temperature = 0.7) {
+     const userApiKey = apiKeyInput.value.trim();
+     if (!userApiKey) {
+         throw new Error(&quot;A chave da API Gemini é obrigatória.&quot;);
+     }
+
+     // Adiciona instrução de idioma ao system prompt para garantir a língua correta
+     const languageInstruction = `Responda **EXCLUSIVAMENTE** no idioma: ${language}.`;
+     const finalSystemPrompt = `${systemPrompt}\n\n${languageInstruction}`;
+
+     const payload = {
+         contents: [{ parts: [{ text: userPrompt }] }],
+         systemInstruction: {
+             parts: [{ text: finalSystemPrompt }]
+         },
+         generationConfig: {
+             temperature: temperature,
+         }
+     };
+
+     const dynamicApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${userApiKey}`;
+
+     const result = await fetchWithRetry(payload, dynamicApiUrl);
+     const generatedText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+     if (!generatedText) {
+         throw new Error(&quot;Resposta da API vazia ou inválida.&quot;);
+     }
+     return generatedText;
+ }
+
+ // --- Handlers de Upload de Arquivos ---
+ fileUploadInput.addEventListener(&#39;change&#39;, (event) =&gt; {
+     const file = event.target.files[0];
+     if (file) {
+         const reader = new FileReader();
+         reader.onload = (e) =&gt; {
+             const content = e.target.result;
+             const titles = content.split(&#39;\n&#39;).map(t =&gt; t.trim()).filter(t =&gt; t.length &gt; 0);
+             titleCountMessage.textContent = `${titles.length} título(s) lido(s) e pronto(s) para geração em lote.`;
+             titleCountMessage.classList.remove(&#39;hidden&#39;);
+         };
+         reader.readAsText(file);
+     } else {
+         titleCountMessage.classList.add(&#39;hidden&#39;);
+     }
+ });
+
+ modelScriptsFileInput.addEventListener(&#39;change&#39;, (event) =&gt; {
+     const file = event.target.files[0];
+     if (file) {
+         if (file.type !== &#39;text/plain&#39; &amp;&amp; !file.name.toLowerCase().endsWith(&#39;.txt&#39;)) {
+             errorMessage.textContent = &quot;Atenção: Apenas arquivos de texto simples (.txt) são lidos com precisão para Roteiros Modelo.&quot;;
+             errorMessage.classList.remove(&#39;hidden&#39;);
+             setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000); 
+         }
+
+         const reader = new FileReader();
+         reader.onload = (e) =&gt; {
+             modelScriptsInput.value = e.target.result;
+         };
+         reader.onerror = () =&gt; {
+             errorMessage.textContent = &quot;Erro ao ler o arquivo de roteiro modelo. Certifique-se de que é um arquivo de texto válido.&quot;;
+             errorMessage.classList.remove(&#39;hidden&#39;);
+             setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000); 
+         };
+         reader.readAsText(file);
+     }
+ });
+
+ // --- Lógica de Geração de Personagens/Conflito (Recurso LLM) ---
+ async function generateCharacters() {
+     const themeInput = document.getElementById(&#39;characters-theme-input&#39;);
+     const outputDiv = document.getElementById(&#39;characters-output&#39;);
+     const loadingMsg = document.getElementById(&#39;characters-loading-message&#39;);
+     const genButton = document.getElementById(&#39;generate-characters-button&#39;);
+
+     const charactersTheme = themeInput.value.trim();
+     const selectedLanguage = languageSelect.value;
+
+     if (!charactersTheme) {
+         outputDiv.innerHTML = &#39;&lt;p class=&quot;text-red-500&quot;&gt;Por favor, insira um Tópico/Tema Base.&lt;/p&gt;&#39;;
+         return;
+     }
+
+     genButton.disabled = true;
+     loadingMsg.classList.remove(&#39;hidden&#39;);
+     outputDiv.innerHTML = &#39;&#39;;
+
+     try {
+         const charactersSystemPrompt = `
+             Você é um dramaturgo especializado no universo do rodeio do Centro-Oeste brasileiro.
+             Sua tarefa é criar, em **formato Markdown** e baseado no TEMA fornecido, os seguintes elementos para um roteiro de superação, estritamente aderindo às regras de ética e contexto cultural:
+
+             1. **Protagonista:** (Breve perfil, ligado ao universo, vulnerável, digna, em ascensão).
+             2. **Antagonista:** (Papel e motivação plausível, com poder institucional, crueldade crível - ex: manipulação de regulamento).
+             3. **Aliado Inesperado:** (Papel e força moral - ex: veterinário justo, locutor veterano).
+             4. **Símbolo de Esperança:** (Objeto ou gesto recorrente - ex: berrante do avô, lenço).
+             5. **Tema Central do Conflito:** (Descreva o conflito institucional - ex: Favoritismo no sorteio de touros).
+
+             **REGRAS CHAVE:** Não romantizar maus-tratos a animais. Usar vocabulário regional. Focar em conflitos éticos e institucionais.
+             A saída deve ser uma lista Markdown limpa (sem introduções ou conclusões).
+         `;
+
+         const charactersUserPrompt = `Gere os perfis de personagem e o tema de conflito para um roteiro baseado no tema: &quot;${charactersTheme}&quot;`;
+
+         const generatedText = await simpleApiCall(charactersUserPrompt, charactersSystemPrompt, selectedLanguage, 0.8);
+
+         outputDiv.innerHTML = generatedText.replace(/\n/g, &#39;<br>&#39;);
+
+     } catch (error) {
+         outputDiv.innerHTML = `&lt;p class=&quot;text-red-500&quot;&gt;Erro ao gerar personagens: ${error.message}. Verifique sua Chave API.&lt;/p&gt;`;
+         console.error(&quot;Erro na geração de personagens:&quot;, error);
+     } finally {
+         loadingMsg.classList.add(&#39;hidden&#39;);
+         genButton.disabled = false;
+     }
+ }
+
+
+ // --- Lógica de Geração de Títulos (Recurso LLM) ---
+ async function generateTitles() {
+     const themeInput = document.getElementById(&#39;titles-theme-input&#39;);
+     const outputDiv = document.getElementById(&#39;titles-output&#39;);
+     const loadingMsg = document.getElementById(&#39;titles-loading-message&#39;);
+     const genButton = document.getElementById(&#39;generate-titles-button&#39;);
+
+     const titlesTheme = themeInput.value.trim();
+     const currentSystemInstruction = systemInstructionInput.value.trim();
+     const selectedLanguage = languageSelect.value;
+
+     if (!titlesTheme) {
+         outputDiv.innerHTML = &#39;&lt;p class=&quot;text-red-500&quot;&gt;Por favor, insira um tema geral para que o Gemini possa sugerir os títulos.&lt;/p&gt;&#39;;
+         return;
+     }
+
+     genButton.disabled = true;
+     loadingMsg.classList.remove(&#39;hidden&#39;);
+     outputDiv.innerHTML = &#39;&#39;;
+
+     try {
+         const titlesSystemPrompt = `Atue como um editor de pauta especializado em conteúdo de drama e superação no universo de rodeios do Centro-Oeste brasileiro. Sua tarefa é criar 5 títulos/loglines de alto impacto. 
+         Siga as regras de contexto e ética do rodeio: Não romantizar maus-tratos a animais; Focar em conflitos humanos (favoritismo, preconceito).
+         Instruções de Estilo do Usuário: ${currentSystemInstruction}.
+         Gere APENAS uma lista numerada de 5 títulos.`;
+
+         const titlesUserPrompt = `Gere 5 títulos de roteiros baseados no tema: &quot;${titlesTheme}&quot;`;
+
+         const generatedText = await simpleApiCall(titlesUserPrompt, titlesSystemPrompt, selectedLanguage, 0.9);
+
+         const titlesArray = generatedText.split(&#39;\n&#39;).filter(line =&gt; line.trim().length &gt; 0);
+
+         let html = &#39;&lt;p class=&quot;mb-3 font-semibold text-primary-blue&quot;&gt;Clique em um título para usá-lo:&lt;/p&gt;&#39;;
+
+         titlesArray.forEach(titleLine =&gt; {
+             const cleanTitle = titleLine.replace(/^\d+\.\s*/, &#39;&#39;).trim();
+             if (cleanTitle) {
+                 html += `
+                     &lt;button onclick=&quot;useTitle(&#39;${cleanTitle.replace(/&#39;/g, &quot;\\&#39;&quot;)}&#39;)&quot;
+                         class=&quot;w-full text-left p-2 mb-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 transition shadow-sm text-sm&quot;&gt;
+                         ${cleanTitle}
+                     &lt;/button&gt;
+                 `;
+             }
+         });
+
+         outputDiv.innerHTML = html;
+
+     } catch (error) {
+         outputDiv.innerHTML = `&lt;p class=&quot;text-red-500&quot;&gt;Erro ao gerar títulos: ${error.message}. Verifique sua Chave API.&lt;/p&gt;`;
+         console.error(&quot;Erro na geração de títulos:&quot;, error);
+     } finally {
+         loadingMsg.classList.add(&#39;hidden&#39;);
+         genButton.disabled = false;
+     }
+ }
+
+ function useTitle(title) {
+     userPromptInput.value = title;
+     hideTitlesModal();
+ }
+
+ // --- Lógica de Geração de Sinopse (Recurso LLM) ---
+ async function generateSinopsis() {
+     if (!finalOutputText) {
+         errorMessage.textContent = &quot;Não há roteiro gerado para resumir. Gere um roteiro primeiro.&quot;;
+         errorMessage.classList.remove(&#39;hidden&#39;);
+         setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000);
+         return;
+     }
+
+     const outputDiv = document.getElementById(&#39;sinopsis-output&#39;);
+     const selectedLanguage = languageSelect.value;
+
+     sinopsisButton.disabled = true;
+     outputDiv.innerHTML = &#39;&lt;p class=&quot;text-center text-primary-blue font-medium&quot;&gt;Gerando sinopse...&lt;/p&gt;&#39;;
+
+     try {
+         const sinopsisSystemPrompt = `Atue como um editor de sinopse. Sua tarefa é criar uma sinopse de 3 a 4 frases (máximo 150 palavras) do roteiro fornecido. A sinopse deve ser envolvente, destacar o conflito central (superação institucional ou preconceito) e manter o tom épico/dramático do universo de rodeios.`;
+
+         const truncatedScript = finalOutputText.substring(0, 15000); 
+         const sinopsisUserPrompt = `Gere a sinopse do roteiro completo a seguir. ROTEIRO: ${truncatedScript}`;
+
+         const generatedText = await simpleApiCall(sinopsisUserPrompt, sinopsisSystemPrompt, selectedLanguage, 0.4);
+
+         outputDiv.innerText = generatedText;
+         showSinopsisModal();
+
+     } catch (error) {
+         outputDiv.innerHTML = `&lt;p class=&quot;text-red-500&quot;&gt;Erro ao gerar sinopse: ${error.message}. Verifique o console.&lt;/p&gt;`;
+         showSinopsisModal();
+         console.error(&quot;Erro na geração de sinopse:&quot;, error);
+     } finally {
+         sinopsisButton.disabled = false;
+     }
+ }
+
+ // --- Lógica de Geração de SEO (Recurso LLM) ---
+ async function generateSEO() {
+     if (!finalOutputText) {
+         errorMessage.textContent = &quot;Não há roteiro gerado para análise SEO. Gere um roteiro primeiro.&quot;;
+         errorMessage.classList.remove(&#39;hidden&#39;);
+         setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000);
+         return;
+     }
+
+     const outputTitle = document.getElementById(&#39;seo-title-output&#39;);
+     const outputDescription = document.getElementById(&#39;seo-description-output&#39;);
+     const outputTags = document.getElementById(&#39;seo-tags-output&#39;);
+     const selectedLanguage = languageSelect.value;
+     const originalTitle = userPromptInput.value.trim() || &quot;Roteiro Gerado em Lote&quot;;
+
+     outputTitle.value = outputDescription.value = outputTags.value = &quot;Gerando...&quot;;
+     seoButton.disabled = true;
+     showSEOModal(); 
+
+     try {
+         const seoSystemPrompt = `
+             Atue como um especialista em SEO para YouTube, focado em conteúdos narrativos longos e nichados (rodeio, superação, cultura do Centro-Oeste).
+             Sua tarefa é analisar o roteiro fornecido e gerar três elementos SEO essenciais em **formato JSON**, seguindo as regras abaixo:
+
+             1. **Title (Título):** Otimizado, altamente clicável e com palavras-chave relevantes. Deve ter no máximo 60 caracteres (incluindo espaços).
+             2. **Description (Descrição):** Deve ser envolvente, ter no mínimo 3 parágrafos, usar os principais termos do roteiro no primeiro parágrafo e incluir uma chamada para ação (CTA). Não exceda 1000 caracteres.
+             3. **Tags (Tags):** Gere uma lista de 10 a 15 tags de cauda longa e curta, separadas por vírgula (sem números ou hashtags).
+
+             A saída DEVE ser APENAS um bloco de código Markdown contendo o JSON.
+
+             Exemplo de Saída JSON:
+             \`\`\`json
+             {
+                 &quot;title&quot;: &quot;...&quot;,
+                 &quot;description&quot;: &quot;...&quot;,
+                 &quot;tags&quot;: &quot;tag1, tag2, tag3, ...&quot;
+             }
+             \`\`\`
+         `;
+
+         const truncatedScript = finalOutputText.substring(0, 15000); 
+         const seoUserPrompt = `Analise o roteiro com o título original: &quot;${originalTitle}&quot; e gere o SEO. ROTEIRO: ${truncatedScript}`;
+
+         const generatedText = await simpleApiCall(seoUserPrompt, seoSystemPrompt, selectedLanguage, 0.6); 
+
+         const jsonMatch = generatedText.match(/```json\n([\s\S]*?)\n```/);
+         let seoData = null;
+
+         if (jsonMatch &amp;&amp; jsonMatch[1]) {
+             try {
+                 seoData = JSON.parse(jsonMatch[1]);
+             } catch (e) {
+                 console.error(&quot;Erro ao fazer parse do JSON:&quot;, e);
+                 throw new Error(&quot;Formato de saída JSON inválido. Tente novamente.&quot;);
+             }
+         } else {
+             throw new Error(&quot;O modelo não retornou o bloco JSON esperado. Saída: &quot; + generatedText.substring(0, 200) + &quot;...&quot;);
+         }
+
+         outputTitle.value = seoData.title || &quot;&quot;;
+         outputDescription.value = seoData.description || &quot;&quot;;
+         outputTags.value = seoData.tags || &quot;&quot;;
+
+     } catch (error) {
+         outputTitle.value = `ERRO: ${error.message.substring(0, 60)}...`;
+         outputDescription.value = error.message;
+         outputTags.value = &quot;falha, erro, seo&quot;;
+         console.error(&quot;Erro na geração de SEO:&quot;, error);
+     } finally {
+         seoButton.disabled = false;
+     }
+ }
+
+ // --- Lógica de Sugestão Visual/Thumb (Recurso LLM) ---
+ async function generateVisuals() {
+      if (!finalOutputText) {
+         errorMessage.textContent = &quot;Não há roteiro gerado para análise visual. Gere um roteiro primeiro.&quot;;
+         errorMessage.classList.remove(&#39;hidden&#39;);
+         setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000);
+         return;
+     }
+
+     const outputDiv = document.getElementById(&#39;visuals-output&#39;);
+     const selectedLanguage = languageSelect.value;
+     const originalTitle = userPromptInput.value.trim() || &quot;Roteiro Gerado em Lote&quot;;
+
+     visualsButton.disabled = true;
+     outputDiv.innerHTML = &#39;&lt;p class=&quot;text-center text-primary-blue font-medium&quot;&gt;Analisando roteiro e extraindo cenas-chave...&lt;/p&gt;&#39;;
+     showVisualsModal();
+
+     try {
+         const visualsSystemPrompt = `
+             Você é um diretor de arte e storyboarder. Sua função é analisar o roteiro e identificar 5 cenas de alto impacto visual e emocional, ideais para serem usadas como Thumbnail do YouTube ou momentos de B-roll.
+
+             As descrições visuais devem:
+             1. Ser focadas em **elementos sensoriais** (poeira, luz, emoção, couro).
+             2. Ter no máximo **duas frases** por sugestão.
+             3. Ser numeradas e escritas no estilo de **instrução visual**.
+
+             Gere APENAS uma lista numerada das 5 sugestões.
+         `;
+
+         const truncatedScript = finalOutputText.substring(0, 15000); 
+         const visualsUserPrompt = `Gere 5 sugestões visuais para o roteiro com título: &quot;${originalTitle}&quot;. ROTEIRO: ${truncatedScript}`;
+
+         const generatedText = await simpleApiCall(visualsUserPrompt, visualsSystemPrompt, selectedLanguage, 0.7);
+
+         outputDiv.innerText = generatedText;
+
+     } catch (error) {
+         outputDiv.innerHTML = `&lt;p class=&quot;text-red-500&quot;&gt;Erro ao gerar sugestões visuais: ${error.message}. Verifique o console.&lt;/p&gt;`;
+         console.error(&quot;Erro na geração visual:&quot;, error);
+     } finally {
+         visualsButton.disabled = false;
+     }
+ }
+
+ // --- Lógica de Sugestão de Áudio/SFX (Recurso LLM) ---
+ async function generateAudioSuggestions() {
+     if (!finalOutputText) {
+         errorMessage.textContent = &quot;Não há roteiro gerado para análise de áudio. Gere um roteiro primeiro.&quot;;
+         errorMessage.classList.remove(&#39;hidden&#39;);
+         setTimeout(() =&gt; errorMessage.classList.add(&#39;hidden&#39;), 5000);
+         return;
+     }
+
+     const outputDiv = document.getElementById(&#39;audio-sfx-output&#39;);
+     const selectedLanguage = languageSelect.value;
+     const originalTitle = userPromptInput.value.trim() || &quot;Roteiro Gerado em Lote&quot;;
+
+     audioSfxButton.disabled = true;
+     outputDiv.innerHTML = &#39;&lt;p class=&quot;text-center text-primary-blue font-medium&quot;&gt;Analisando picos emocionais e sensoriais para sugestões de áudio...&lt;/p&gt;&#39;;
+     showAudioSfxModal();
+
+     try {
+         const audioSfxSystemPrompt = `
+             Você é um Sound Designer e editor de vídeo. Sua função é analisar a narrativa contínua (5 blocos) do roteiro fornecido e identificar 8 a 10 momentos-chave para inserção de áudio/música/SFX.
+
+             Para cada momento, você deve fornecer:
+             1. **Ação/Momento:** (Descreva a cena emocionalmente).
+             2. **Tipo de Áudio:** (Sugestão específica: Música Épica Subindo, SFX Estalo de Laço, Música Sertaneja em Volume Baixo, Berrante ao longe).
+             3. **Intensidade/Emoção:** (Ex: Tensão, Alívio, Superação, Intro).
+
+             Gere APENAS uma lista numerada, clara e limpa, no formato:
+             1. [Ação/Momento] - [Tipo de Áudio] - [Intensidade/Emoção]
+         `;
+
+         const truncatedScript = finalOutputText.substring(0, 15000); 
+         const audioSfxUserPrompt = `Gere sugestões de áudio/SFX para o roteiro com título: &quot;${originalTitle}&quot;. ROTEIRO: ${truncatedScript}`;
+
+         const generatedText = await simpleApiCall(audioSfxUserPrompt, audioSfxSystemPrompt, selectedLanguage, 0.7);
+
+         outputDiv.innerText = generatedText;
+
+     } catch (error) {
+         outputDiv.innerHTML = `&lt;p class=&quot;text-red-500&quot;&gt;Erro ao gerar sugestões de áudio: ${error.message}. Verifique o console.&lt;/p&gt;`;
+         console.error(&quot;Erro na geração de áudio:&quot;, error);
+     } finally {
+         audioSfxButton.disabled = false;
+     }
+ }
+
+
+ /**
+  * Gera um único roteiro e retorna o texto.
+  */
+ async function generateSingleScript(prompt, baseSystemPrompt, language) {
+     const userApiKey = apiKeyInput.value.trim();
+     if (!userApiKey) {
+         throw new Error(&quot;A chave da API Gemini é obrigatória para gerar o roteiro. Por favor, cole sua chave no campo &#39;Chave da API Gemini&#39;.&quot;);
+     }
+
+     const modelScripts = modelScriptsInput.value.trim();
+     let modelInstruction = &quot;&quot;;
+
+     if (modelScripts) {
+         modelInstruction = `
+
+
+--- ROTEIROS MODELO DE ESTRUTURA ---
+
+Use o(s) roteiro(s) a seguir como exemplo de ESTRUTURA, TOM, VOCABULÁRIO e FORMATO. O roteiro final DEVE seguir o mesmo padrão de formatação, incluindo marcações específicas (CENA, FALA, etc.).
+
+${modelScripts}
+
+--- FIM DOS ROTEIROS MODELO DE ESTRUTURA ---
+
+`;
+}
+
+        const languageInstruction = `O roteiro deve ser gerado **EXCLUSIVAMENTE** no idioma: ${language}.`;
+        
+        // NOVO GUIA DE ESTILO OBRIGATÓRIO REFORÇADO
+        const reinforcedSystemPrompt = `
+
+
+--- GUIA DE ESTILO E REGRAS OBRIGATÓRIAS (MANDATORY STYLE GUIDE) ---
+Você é um escritor de ficção narrativa extremamente disciplinado e especializado em aderir estritamente a um Guia de Estilo complexo. Sua única função é gerar o roteiro completo, respeitando o TÍTULO, o IDIOMA, o GUIA DE ESTILO DO USUÁRIO e os ROTEIROS MODELO.
+
+PRODUÇÃO OBRIGATÓRIA (5 BLOCOS x 1000 PALAVRAS): A progressão da história deve ser contínua e a saída final DEVE ser uma narrativa completa de 5 blocos. CADA BLOCO deve ter aproximadamente 1000 palavras.
+
+FIDELIDADE ABSOLUTA AO FORMATO: Use o GUIA DE ESTILO DO USUÁRIO (abaixo) como o ÚNICO padrão de formatação. O formato de narrativa (3ª pessoa, diálogos embutidos, pontuação impecável para TTS) é inegociável.
+
+CONTEXTO DE RODEIO E ÉTICA: A história DEVE obrigatoriamente seguir as regras de contexto (Centro-Oeste, elementos sensoriais) e, crucialmente, NÃO PODE romantizar maus-tratos a animais.
+
+--- GUIA DE ESTILO DO USUÁRIO (Preenchido pelo Usuário) --- ${baseSystemPrompt}
+
+${languageInstruction}
+
+${modelInstruction}
+`;
+
+        const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: {
+                parts: [{ text: reinforcedSystemPrompt }] // Usando o prompt reforçado aqui
+            },
+            generationConfig: {
+                temperature: 0.7,
+            }
+        };
+        
+        const dynamicApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${userApiKey}`;
+
+        const result = await fetchWithRetry(payload, dynamicApiUrl);
+        const generatedText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (!generatedText) {
+            throw new Error("Resposta da API vazia ou inválida.");
+        }
+        return generatedText;
+    }
+
+    /**
+     * Processa a geração de roteiros em lote a partir de uma lista de títulos.
+     */
+    async function batchGenerate(titles, baseSystemPrompt, language) {
+        scriptOutput.innerHTML = '<div class="text-center text-lg text-gray-500 p-4">Iniciando geração em lote...</div>';
+        
+        generatedScriptsList = []; // Reset the list for individual download
+        let fullConcatenatedText = '';
+
+        for (let i = 0; i < titles.length; i++) {
+            const title = titles[i];
+            const scriptId = `script-${i}`;
+            
+            const scriptContainer = document.createElement('div');
+            scriptContainer.id = scriptId;
+            scriptContainer.className = 'mb-6 p-4 border border-gray-300 rounded-lg shadow-md bg-white';
+            scriptContainer.innerHTML = `
+                <h3 class="text-xl font-semibold text-primary-dark mb-2">
+                    ${i + 1}. Título: <span class="text-primary-blue">${title}</span>
+                </h3>
+                <p class="text-gray-600 italic">Gerando roteiro... (Título ${i + 1} de ${titles.length})</p>
+            `;
+            scriptOutput.appendChild(scriptContainer);
+
+            try {
+                const fullPrompt = `Gere a história completa (5 blocos) para o seguinte título: "${title}"`; 
+                const generatedScript = await generateSingleScript(fullPrompt, baseSystemPrompt, language);
+
+                // Adiciona à lista para download individual
+                generatedScriptsList.push({
+                    title: title,
+                    content: generatedScript
+                });
+
+                scriptContainer.innerHTML = `
+                    <h3 class="text-xl font-semibold text-primary-dark mb-2">
+                        ${i + 1}. Título: <span class="text-primary-blue">${title}</span>
+                    </h3>
+                    <div class="whitespace-pre-wrap border-t pt-2 mt-2 text-sm text-gray-800">
+                        ${generatedScript}
+                    </div>
+                `;
+
+                // Concatena para uso das ferramentas de Sinopse/SEO/Visuals
+                fullConcatenatedText += `### Roteiro ${i + 1}: ${title}\n\n${generatedScript}\n\n---\n\n`;
+
+            } catch (error) {
+                console.error(`Erro ao gerar roteiro para "${title}":`, error);
+                scriptContainer.innerHTML = `
+                    <h3 class="text-xl font-semibold text-primary-dark mb-2">
+                        ${i + 1}. Título: <span class="text-primary-blue">${title}</span>
+                    </h3>
+                    <p class="text-red-500 font-medium">ERRO: Falha ao gerar roteiro. ${error.message}</p>
+                `;
+            }
+
+            scriptContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        finalOutputText = fullConcatenatedText;
+
+        const successMessage = document.createElement('p');
+        successMessage.className = 'text-center text-green-600 font-bold mt-4 p-4 bg-green-100 rounded-lg';
+        successMessage.textContent = `Geração em lote concluída! ${generatedScriptsList.length} roteiro(s) processado(s).`;
+        scriptOutput.appendChild(successMessage);
+
+        downloadButton.disabled = false;
+        sinopsisButton.disabled = false;
+        seoButton.disabled = false;
+        visualsButton.disabled = false;
+        audioSfxButton.disabled = false; // Habilita o novo botão
+    }
+
+
+    /**
+     * Função principal chamada ao clicar no botão "Gerar Roteiro(s)".
+     */
+    async function handleGenerationClick() {
+        const userQuery = userPromptInput.value.trim();
+        const baseSystemPrompt = systemInstructionInput.value.trim();
+        const selectedLanguage = languageSelect.value;
+        const file = fileUploadInput.files[0];
+        
+        generatedScriptsList = []; // Sempre limpa a lista no início da geração
+
+        if (!userQuery && !file) {
+            errorMessage.textContent = "Por favor, insira um Tópico Principal OU faça o upload de um arquivo com títulos.";
+            errorMessage.classList.remove('hidden');
+            scriptOutput.textContent = "Seu roteiro(s) aparecerá(ão) aqui.";
+            return;
+        }
+        if (userQuery && file) {
+            errorMessage.textContent = "Por favor, use apenas um método de entrada por vez: Tópico Principal OU Arquivo.";
+            errorMessage.classList.remove('hidden');
+            scriptOutput.textContent = "Seu roteiro(s) aparecerá(ão) aqui.";
+            return;
+        }
+
+        errorMessage.classList.add('hidden');
+        loadingMessage.classList.remove('hidden');
+        generateButton.disabled = true;
+        downloadButton.disabled = true;
+        sinopsisButton.disabled = true;
+        seoButton.disabled = true;
+        visualsButton.disabled = true;
+        audioSfxButton.disabled = true; // Desabilita o novo botão
+
+        try {
+            if (file) {
+                // MODO EM LOTE (BATCH MODE)
+                
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const content = e.target.result;
+                    const titles = content.split('\n').map(t => t.trim()).filter(t => t.length > 0);
+
+                    if (titles.length === 0) {
+                        errorMessage.textContent = "O arquivo não contém títulos válidos (uma linha por título).";
+                        errorMessage.classList.remove('hidden');
+                        scriptOutput.textContent = "Seu roteiro(s) aparecerá(ão) aqui.";
+                        loadingMessage.classList.add('hidden');
+                        generateButton.disabled = false;
+                        return;
+                    }
+
+                    await batchGenerate(titles, baseSystemPrompt, selectedLanguage);
+                    loadingMessage.classList.add('hidden');
+                    generateButton.disabled = false;
+                };
+                reader.readAsText(file);
+
+            } else {
+                // MODO DE ROTEIRO ÚNICO (SINGLE MODE)
+                
+                scriptOutput.textContent = "Gerando roteiro único, por favor, aguarde...";
+                const fullPrompt = `Gere a história completa (5 blocos) para o seguinte título: "${userQuery}"`;
+                const generatedText = await generateSingleScript(fullPrompt, baseSystemPrompt, selectedLanguage); 
+                
+                // Adiciona o roteiro único à lista para download individual e à string completa para Sinopse/SEO
+                finalOutputText = `### Roteiro Único: ${userQuery}\n\n${generatedText}\n\n`;
+                generatedScriptsList.push({
+                    title: userQuery,
+                    content: generatedText
+                });
+
+                scriptOutput.innerHTML = `
+                    <div class="mb-6 p-4 border border-gray-300 rounded-lg shadow-md bg-white">
+                        <h3 class="text-xl font-semibold text-primary-dark mb-2">
+                            Roteiro Único: <span class="text-primary-blue">${userQuery}</span>
+                        </h3>
+                        <div class="whitespace-pre-wrap border-t pt-2 mt-2 text-sm text-gray-800">
+                            ${generatedText}
+                        </div>
+                    </div>
+                `;
+                loadingMessage.classList.add('hidden');
+                generateButton.disabled = false;
+                downloadButton.disabled = false;
+                sinopsisButton.disabled = false;
+                seoButton.disabled = false;
+                visualsButton.disabled = false;
+                audioSfxButton.disabled = false; // Habilita o novo botão
+            }
+
+        } catch (error) {
+            console.error("Erro na chamada da API/Processamento:", error);
+            errorMessage.textContent = `Erro crítico: ${error.message}. Verifique o console para mais detalhes.`;
+            errorMessage.classList.remove('hidden');
+            loadingMessage.classList.add('hidden');
+            generateButton.disabled = false;
+        }
+    }
+
+    // --- Inicialização ---
+    window.onload = () => {
+        loadApiKey();
+    };
+
+</script>
+
+
+</body>
+</html>
